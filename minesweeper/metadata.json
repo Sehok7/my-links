@@ -1,0 +1,6 @@
+{
+  "name": "Minesweeper",
+  "description": "A classic 9x9 Minesweeper game with 10 mines, timer, flag mode, and celebration effects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Start-Process \"C:\\\\Users\\\\taeta\\\\OneDrive\\\\Cladue-study\\\\tetris.html\")",
+      "Bash(nohup node -e ' *)",
+      "Bash(disown)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:8843/index.html)",
+      "PowerShell(Invoke-WebRequest -Uri \"http://localhost:8843/index.html\" -UseBasicParsing | Select-Object -ExpandProperty StatusCode)"
+    ]
+  }
+}

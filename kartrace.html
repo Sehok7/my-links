@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>카트 레이싱</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 20%, #2a5d8a, #0d1b2a 70%);
+    font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+    color: #eee;
+  }
+  .game-container {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    padding: 20px;
+  }
+  #race-wrap {
+    position: relative;
+  }
+  canvas#race {
+    background: #4caf50;
+    border: 3px solid #3a3f55;
+    border-radius: 10px;
+    display: block;
+  }
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 200px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 20px;
+    margin: 0 0 4px 0;
+    letter-spacing: 2px;
+    color: #fff;
+  }
+  .panel-box {
+    background: rgba(20, 24, 38, 0.75);
+    border: 2px solid #333955;
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .panel-box h3 {
+    margin: 0 0 8px 0;
+    font-size: 13px;
+    color: #9ea4c9;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .stat {
+    font-size: 24px;
+    font-weight: bold;
+    color: #fff;
+  }
+  .stat.small { font-size: 16px; }
+  .item-slot {
+    width: 56px;
+    height: 56px;
+    margin: 0 auto;
+    border-radius: 10px;
+    border: 2px dashed #555c7f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    background: rgba(255,255,255,0.04);
+  }
+  .item-slot.filled {
+    border-style: solid;
+    border-color: #ffd76b;
+    background: rgba(255, 215, 107, 0.15);
+  }
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 11px;
+  }
+  .progress-row .dot {
+    width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto;
+  }
+  .progress-row .bar-bg {
+    flex: 1;
+    height: 8px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .progress-row .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .controls {
+    font-size: 12px;
+    line-height: 1.8;
+    color: #b3b8d8;
+  }
+  .controls b { color: #fff; }
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(10, 10, 18, 0.88);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    text-align: center;
+    gap: 10px;
+  }
+  #overlay.hidden { display: none; }
+  #overlay h2 {
+    color: #ffd76b;
+    font-size: 30px;
+    margin: 0;
+    letter-spacing: 2px;
+  }
+  #overlay .countdown {
+    font-size: 72px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(255,215,107,0.8);
+  }
+  #results-list {
+    list-style: none;
+    padding: 0;
+    margin: 6px 0;
+    width: 260px;
+  }
+  #results-list li {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 14px;
+    margin: 4px 0;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.06);
+    font-size: 15px;
+  }
+  #results-list li.player {
+    background: rgba(255, 215, 107, 0.2);
+    border: 1px solid #ffd76b;
+    font-weight: bold;
+  }
+  #restartBtn {
+    margin-top: 6px;
+    padding: 10px 26px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #0a0a12;
+    background: #6ee7ff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  #restartBtn:hover { background: #93f0ff; }
+  #restartBtn:active { transform: scale(0.96); }
+</style>
+</head>
+<body>
+
+<div class="game-container">
+  <div id="race-wrap">
+    <canvas id="race" width="960" height="640"></canvas>
+    <div id="overlay">
+      <div id="startScreen">
+        <h1 style="font-size:28px;">🏁 카트 레이싱</h1>
+        <p style="color:#dcdcf0;">방향키로 운전하고 아이템 박스를 먹어 스페이스바로 사용하세요.<br>3랩을 가장 먼저 완주하면 승리!</p>
+        <button id="startBtn">게임 시작</button>
+      </div>
+      <div id="countdownScreen" style="display:none;">
+        <div class="countdown" id="countdownNum">3</div>
+      </div>
+      <div id="resultScreen" style="display:none;">
+        <h2>🏆 레이스 결과</h2>
+        <ul id="results-list"></ul>
+        <p style="color:#dcdcf0; font-size:14px;">내 기록: <span id="finalTime">0.0</span>초</p>
+        <button id="restartBtn">다시 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="side-panel">
+    <h1>RACE HUD</h1>
+    <div class="panel-box">
+      <h3>랩</h3>
+      <div class="stat" id="lapStat">0 / 3</div>
+    </div>
+    <div class="panel-box">
+      <h3>순위</h3>
+      <div class="stat" id="rankStat">1 / 4</div>
+    </div>
+    <div class="panel-box">
+      <h3>기록</h3>
+      <div class="stat small" id="timeStat">0.0초</div>
+    </div>
+    <div class="panel-box">
+      <h3>아이템</h3>
+      <div class="item-slot" id="itemSlot"></div>
+    </div>
+    <div class="panel-box">
+      <h3>순위 현황</h3>
+      <div id="progressList"></div>
+    </div>
+    <div class="panel-box controls">
+      <div><b>↑</b> 가속</div>
+      <div><b>↓</b> 브레이크/후진</div>
+      <div><b>←/→</b> 조향</div>
+      <div><b>Space</b> 아이템 사용</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const canvas = document.getElementById('race');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const CX = W / 2, CY = H / 2;
+  const A = 380, B = 230;      // centerline ellipse radii
+  const HW = 78;                // track half-width
+  const LAPS_TOTAL = 3;
+  const TOTAL_DIST = LAPS_TOTAL * Math.PI * 2;
+
+  const overlay = document.getElementById('overlay');
+  const startScreen = document.getElementById('startScreen');
+  const countdownScreen = document.getElementById('countdownScreen');
+  const countdownNum = document.getElementById('countdownNum');
+  const resultScreen = document.getElementById('resultScreen');
+  const resultsList = document.getElementById('results-list');
+  const finalTimeEl = document.getElementById('finalTime');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+
+  const lapStat = document.getElementById('lapStat');
+  const rankStat = document.getElementById('rankStat');
+  const timeStat = document.getElementById('timeStat');
+  const itemSlot = document.getElementById('itemSlot');
+  const progressList = document.getElementById('progressList');
+
+  const ITEM_ICONS = { boost: '⚡', rocket: '🚀', oil: '🛢️' };
+  const NAMES = ['RED (나)', 'BLUE', 'GREEN', 'YELLOW'];
+  const COLORS = ['#ff4d5e', '#4a6bff', '#3ddc72', '#ffd93d'];
+
+  function ellipsePoint(theta) {
+    return { x: CX + A * Math.cos(theta), y: CY + B * Math.sin(theta) };
+  }
+  function headingAt(theta) {
+    // tangent direction of (A cos t, B sin t) w.r.t t, for increasing-theta travel
+    return Math.atan2(B * Math.cos(theta), -A * Math.sin(theta));
+  }
+  function isOnTrack(x, y) {
+    const dx = x - CX, dy = y - CY;
+    const outerV = (dx / (A + HW)) ** 2 + (dy / (B + HW)) ** 2;
+    const innerV = (dx / (A - HW)) ** 2 + (dy / (B - HW)) ** 2;
+    return outerV <= 1 && innerV >= 1;
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function normAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  let karts, items, rockets, oils, raceState, raceTime, finishOrder, keys, rafId;
+
+  function makeKart(i) {
+    const startTheta = -Math.PI / 2 - i * 0.09;
+    const p = ellipsePoint(startTheta);
+    const h = headingAt(startTheta);
+    return {
+      idx: i,
+      isPlayer: i === 0,
+      name: NAMES[i],
+      color: COLORS[i],
+      x: p.x, y: p.y,
+      angle: h,
+      speed: 0,
+      baseMaxSpeed: 260,
+      accel: 340,
+      turnRate: 3.0,
+      item: null,
+      boostTimer: 0,
+      spinTimer: 0,
+      itemUseTimer: Math.random() * 1.5 + 0.5,
+      prevTheta: startTheta,
+      raceDistance: 0,
+      finished: false,
+      finishTime: 0,
+      radius: 16
+    };
+  }
+
+  function resetRace() {
+    karts = [0, 1, 2, 3].map(makeKart);
+    items = [];
+    for (let k = 0; k < 6; k++) {
+      const theta = -Math.PI / 2 + (k + 0.5) * (Math.PI * 2 / 6);
+      const p = ellipsePoint(theta);
+      items.push({ x: p.x, y: p.y, active: true, respawn: 0 });
+    }
+    rockets = [];
+    oils = [];
+    raceState = 'idle';
+    raceTime = 0;
+    finishOrder = [];
+    keys = {};
+    updateHud();
+    draw();
+  }
+
+  function startCountdown() {
+    startScreen.style.display = 'none';
+    countdownScreen.style.display = 'block';
+    let n = 3;
+    countdownNum.textContent = n;
+    raceState = 'countdown';
+    const iv = setInterval(() => {
+      n--;
+      if (n > 0) {
+        countdownNum.textContent = n;
+      } else if (n === 0) {
+        countdownNum.textContent = 'GO!';
+      } else {
+        clearInterval(iv);
+        overlay.classList.add('hidden');
+        raceState = 'racing';
+      }
+    }, 800);
+  }
+
+  function pickItem() {
+    const r = Math.random();
+    if (r < 0.4) return 'boost';
+    if (r < 0.75) return 'rocket';
+    return 'oil';
+  }
+
+  function useItem(k) {
+    if (!k.item) return;
+    if (k.item === 'boost') {
+      k.boostTimer = 2.2;
+    } else if (k.item === 'rocket') {
+      rockets.push({
+        x: k.x + Math.cos(k.angle) * 24,
+        y: k.y + Math.sin(k.angle) * 24,
+        angle: k.angle,
+        speed: 620,
+        owner: k.idx,
+        life: 2.6
+      });
+    } else if (k.item === 'oil') {
+      oils.push({
+        x: k.x - Math.cos(k.angle) * 26,
+        y: k.y - Math.sin(k.angle) * 26,
+        owner: k.idx,
+        life: 9
+      });
+    }
+    k.item = null;
+  }
+
+  function spinOut(k) {
+    if (k.finished) return;
+    k.spinTimer = 1.3;
+    k.speed *= 0.3;
+  }
+
+  function aiInput(k, dt) {
+    const lookahead = 0.42;
+    const curTheta = Math.atan2((k.y - CY) / B, (k.x - CX) / A);
+    const target = ellipsePoint(curTheta + lookahead);
+    const desiredAngle = Math.atan2(target.y - k.y, target.x - k.x);
+    const diff = normAngle(desiredAngle - k.angle);
+    const steer = clamp(diff * 2.2, -1, 1);
+
+    k.itemUseTimer -= dt;
+    if (k.item && k.itemUseTimer <= 0) {
+      useItem(k);
+      k.itemUseTimer = Math.random() * 2 + 1;
+    }
+    return { throttle: 1, steer };
+  }
+
+  function playerInput() {
+    const throttle = (keys['ArrowUp'] ? 1 : 0) + (keys['ArrowDown'] ? -1 : 0);
+    const steer = (keys['ArrowRight'] ? 1 : 0) + (keys['ArrowLeft'] ? -1 : 0);
+    return { throttle, steer };
+  }
+
+  function updateKartPhysics(k, input, dt) {
+    if (k.finished) {
+      k.speed *= Math.pow(0.15, dt);
+    } else if (k.spinTimer > 0) {
+      k.spinTimer -= dt;
+      k.angle += 9 * dt;
+      k.speed *= Math.pow(0.05, dt);
+    } else {
+      const onTrack = isOnTrack(k.x, k.y);
+      let rubberband = 1;
+      if (!k.isPlayer) {
+        const player = karts[0];
+        const gap = player.raceDistance - k.raceDistance;
+        rubberband = clamp(1 + gap * 0.05, 0.82, 1.25);
+      }
+      const maxSpd = k.baseMaxSpeed * rubberband * (k.boostTimer > 0 ? 1.6 : 1) * (onTrack ? 1 : 0.5);
+      const accelRate = k.accel * (onTrack ? 1 : 0.5);
+
+      if (input.throttle > 0) {
+        k.speed += accelRate * dt;
+      } else if (input.throttle < 0) {
+        k.speed -= accelRate * 1.1 * dt;
+      } else {
+        k.speed *= Math.pow(onTrack ? 0.25 : 0.05, dt);
+      }
+      k.speed = clamp(k.speed, -maxSpd * 0.5, maxSpd);
+
+      if (Math.abs(k.speed) > 4) {
+        const steerFactor = Math.min(1, Math.abs(k.speed) / (k.baseMaxSpeed * 0.35));
+        const dir = k.speed >= 0 ? 1 : -1;
+        k.angle += input.steer * k.turnRate * dt * steerFactor * dir;
+      }
+      if (k.boostTimer > 0) k.boostTimer -= dt;
+    }
+
+    k.x += Math.cos(k.angle) * k.speed * dt;
+    k.y += Math.sin(k.angle) * k.speed * dt;
+
+    const dx = k.x - CX, dy = k.y - CY;
+    const theta = Math.atan2(dy / B, dx / A);
+    let delta = theta - k.prevTheta;
+    if (delta > Math.PI) delta -= Math.PI * 2;
+    if (delta < -Math.PI) delta += Math.PI * 2;
+    k.raceDistance += delta;
+    k.prevTheta = theta;
+
+    if (!k.finished && k.raceDistance >= TOTAL_DIST) {
+      k.finished = true;
+      k.finishTime = raceTime;
+      finishOrder.push(k);
+      if (k.isPlayer) finishRace();
+    }
+  }
+
+  function resolveKartCollisions() {
+    for (let i = 0; i < karts.length; i++) {
+      for (let j = i + 1; j < karts.length; j++) {
+        const a = karts[i], b = karts[j];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        const minDist = a.radius + b.radius;
+        if (dist < minDist) {
+          const overlap = (minDist - dist) / 2;
+          const nx = dx / dist, ny = dy / dist;
+          a.x -= nx * overlap; a.y -= ny * overlap;
+          b.x += nx * overlap; b.y += ny * overlap;
+          a.speed *= 0.92; b.speed *= 0.92;
+        }
+      }
+    }
+  }
+
+  function updateItems(dt) {
+    items.forEach(box => {
+      if (!box.active) {
+        box.respawn -= dt;
+        if (box.respawn <= 0) box.active = true;
+        return;
+      }
+      karts.forEach(k => {
+        if (k.finished || k.item) return;
+        const d = Math.hypot(k.x - box.x, k.y - box.y);
+        if (d < 28) {
+          k.item = pickItem();
+          box.active = false;
+          box.respawn = 5;
+        }
+      });
+    });
+
+    rockets.forEach(r => {
+      r.x += Math.cos(r.angle) * r.speed * dt;
+      r.y += Math.sin(r.angle) * r.speed * dt;
+      r.life -= dt;
+    });
+    rockets = rockets.filter(r => {
+      if (r.life <= 0) return false;
+      for (const k of karts) {
+        if (k.idx === r.owner || k.finished || k.spinTimer > 0) continue;
+        if (Math.hypot(k.x - r.x, k.y - r.y) < k.radius + 6) {
+          spinOut(k);
+          return false;
+        }
+      }
+      return true;
+    });
+
+    oils.forEach(o => { o.life -= dt; });
+    oils = oils.filter(o => {
+      if (o.life <= 0) return false;
+      for (const k of karts) {
+        if (k.idx === o.owner || k.finished || k.spinTimer > 0) continue;
+        if (Math.hypot(k.x - o.x, k.y - o.y) < k.radius + 8) {
+          spinOut(k);
+          return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  function finishRace() {
+    raceState = 'finished';
+    const player = karts[0];
+    const finishedSet = new Set(finishOrder.map(k => k.idx));
+    const remaining = karts.filter(k => !finishedSet.has(k.idx))
+      .sort((a, b) => b.raceDistance - a.raceDistance);
+    const standings = [...finishOrder, ...remaining];
+
+    resultsList.innerHTML = '';
+    standings.forEach((k, i) => {
+      const li = document.createElement('li');
+      if (k.isPlayer) li.className = 'player';
+      li.innerHTML = `<span>${i + 1}위</span><span style="color:${k.color}">${k.name}</span>`;
+      resultsList.appendChild(li);
+    });
+    finalTimeEl.textContent = player.finishTime.toFixed(1);
+    resultScreen.style.display = 'block';
+    countdownScreen.style.display = 'none';
+    overlay.classList.remove('hidden');
+    cancelAnimationFrame(rafId);
+  }
+
+  function currentRank(k) {
+    const sorted = [...karts].sort((a, b) => b.raceDistance - a.raceDistance);
+    return sorted.indexOf(k) + 1;
+  }
+
+  function updateHud() {
+    const player = karts[0];
+    const laps = Math.max(0, Math.min(LAPS_TOTAL, Math.floor(player.raceDistance / (Math.PI * 2))));
+    lapStat.textContent = `${laps} / ${LAPS_TOTAL}`;
+    rankStat.textContent = `${currentRank(player)} / ${karts.length}`;
+    timeStat.textContent = `${raceTime.toFixed(1)}초`;
+    if (player.item) {
+      itemSlot.textContent = ITEM_ICONS[player.item];
+      itemSlot.classList.add('filled');
+    } else {
+      itemSlot.textContent = '';
+      itemSlot.classList.remove('filled');
+    }
+
+    const sorted = [...karts].sort((a, b) => b.raceDistance - a.raceDistance);
+    progressList.innerHTML = '';
+    sorted.forEach(k => {
+      const frac = clamp(k.raceDistance / TOTAL_DIST, 0, 1);
+      const row = document.createElement('div');
+      row.className = 'progress-row';
+      row.innerHTML = `
+        <span class="dot" style="background:${k.color}"></span>
+        <div class="bar-bg"><div class="bar-fill" style="width:${frac * 100}%;background:${k.color}"></div></div>
+      `;
+      progressList.appendChild(row);
+    });
+  }
+
+  function drawTrack() {
+    ctx.fillStyle = '#4caf50';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(CX, CY, A + HW, B + HW, 0, 0, Math.PI * 2);
+    ctx.ellipse(CX, CY, A - HW, B - HW, 0, 0, Math.PI * 2, true);
+    ctx.closePath();
+    ctx.fillStyle = '#4b4f5c';
+    ctx.fill('evenodd');
+    ctx.restore();
+
+    ctx.save();
+    ctx.setLineDash([14, 14]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(CX, CY, A, B, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(CX, CY, A + HW, B + HW, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(CX, CY, A - HW, B - HW, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // start/finish line at theta = -PI/2 (top)
+    const inner = { x: CX + (A - HW) * Math.cos(-Math.PI / 2), y: CY + (B - HW) * Math.sin(-Math.PI / 2) };
+    const outer = { x: CX + (A + HW) * Math.cos(-Math.PI / 2), y: CY + (B + HW) * Math.sin(-Math.PI / 2) };
+    const segs = 8;
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs, t1 = (i + 1) / segs;
+      ctx.fillStyle = i % 2 === 0 ? '#111' : '#fff';
+      ctx.fillRect(inner.x - 6 + (outer.x - inner.x) * t0, inner.y + (outer.y - inner.y) * t0 - 4, 12, ((outer.y - inner.y) / segs) + 8);
+    }
+  }
+
+  function drawItemBoxes() {
+    items.forEach(box => {
+      if (!box.active) return;
+      ctx.save();
+      ctx.translate(box.x, box.y);
+      ctx.fillStyle = 'rgba(255, 215, 107, 0.9)';
+      ctx.strokeStyle = '#a9750a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-14, -14, 28, 28, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#4a2f00';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', 0, 1);
+      ctx.restore();
+    });
+  }
+
+  function drawOilsAndRockets() {
+    oils.forEach(o => {
+      ctx.save();
+      ctx.globalAlpha = clamp(o.life / 9, 0.3, 1);
+      ctx.fillStyle = '#2a1f14';
+      ctx.beginPath();
+      ctx.ellipse(o.x, o.y, 16, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+    rockets.forEach(r => {
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      ctx.rotate(r.angle);
+      ctx.fillStyle = COLORS[r.owner];
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,150,50,0.8)';
+      ctx.beginPath();
+      ctx.ellipse(-10, 0, 6, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function drawKart(k) {
+    ctx.save();
+    ctx.translate(k.x, k.y);
+    ctx.rotate(k.angle);
+    if (k.boostTimer > 0) {
+      ctx.fillStyle = 'rgba(120,190,255,0.6)';
+      ctx.beginPath();
+      ctx.ellipse(-20, 0, 14, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#20222c';
+    ctx.fillRect(-13, -11, 26, 6);
+    ctx.fillRect(-13, 5, 26, 6);
+    ctx.fillStyle = k.color;
+    ctx.beginPath();
+    ctx.roundRect(-16, -9, 32, 18, 6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(200,230,255,0.85)';
+    ctx.beginPath();
+    ctx.roundRect(0, -6, 10, 12, 3);
+    ctx.fill();
+    ctx.restore();
+
+    if (k.isPlayer) {
+      ctx.save();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('▼', k.x, k.y - 26);
+      ctx.restore();
+    }
+  }
+
+  function draw() {
+    drawTrack();
+    drawItemBoxes();
+    drawOilsAndRockets();
+    karts.forEach(drawKart);
+  }
+
+  let lastTime = 0;
+  function loop(time) {
+    if (raceState !== 'racing') { rafId = requestAnimationFrame(loop); lastTime = time; return; }
+    if (!lastTime) lastTime = time;
+    const dt = Math.min(0.05, (time - lastTime) / 1000);
+    lastTime = time;
+    raceTime += dt;
+
+    karts.forEach(k => {
+      const input = k.isPlayer ? playerInput() : aiInput(k, dt);
+      updateKartPhysics(k, input, dt);
+    });
+    resolveKartCollisions();
+    updateItems(dt);
+    updateHud();
+    draw();
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+    keys[e.key] = true;
+    if (e.key === ' ' && raceState === 'racing') {
+      useItem(karts[0]);
+    }
+  });
+  document.addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+  startBtn.addEventListener('click', () => { startCountdown(); });
+  restartBtn.addEventListener('click', () => {
+    resultScreen.style.display = 'none';
+    startScreen.style.display = 'block';
+    overlay.classList.remove('hidden');
+    resetRace();
+  });
+
+  resetRace();
+  rafId = requestAnimationFrame(loop);
+})();
+</script>
+
+</body>
+</html>
